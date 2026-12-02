@@ -1,0 +1,85 @@
+# Three-Tier Application Stack: Frontend (React/Nginx) -> Backend (Node/Express) -> Database (MongoDB)
+
+services:
+  # Tier 1: Database (MongoDB with persistent named volume)
+  mongodb:
+    build:
+      context: ./database
+      dockerfile: Dockerfile
+    image: three-tier-mongodb:1.0
+    container_name: mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-secret123}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-todoapp}
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - todo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Tier 2: Backend API (Node.js + Express + Mongoose)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: three-tier-backend:1.0
+    container_name: backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: ${BACKEND_PORT:-5000}
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASSWORD:-secret123}@mongodb:27017/${MONGO_DB:-todoapp}?authSource=admin
+    ports:
+      - "${BACKEND_PORT:-5000}:${BACKEND_PORT:-5000}"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - todo-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:' + (process.env.PORT || 5000) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Tier 3: Frontend (React built with Vite, served & reverse-proxied by Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: three-tier-frontend:1.0
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - todo-network
+
+# Persistent storage for MongoDB data
+volumes:
+  mongo_data:
+    name: todo_mongo_data
+
+# Isolated bridge network enabling container-to-container DNS (frontend -> backend -> mongodb)
+networks:
+  todo-network:
+    name: todo-net
+    driver: bridge
