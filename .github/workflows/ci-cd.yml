@@ -1,0 +1,72 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Stage 1: Basic syntax checks, unit tests, and frontend compile check
+  check-and-test:
+    name: 1. Basic Checks & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Backend syntax check & unit tests
+        working-directory: ./backend
+        run: |
+          npm install
+          npm run check
+          npm test
+
+      - name: Frontend build check
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+
+  # Stage 2: Verify all 3 Dockerfiles build cleanly
+  build-docker:
+    name: 2. Build Docker Images
+    needs: check-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Database, Backend, and Frontend images
+        run: |
+          docker build -t three-tier-mongodb:test ./database
+          docker build -t three-tier-backend:test ./backend
+          docker build -t three-tier-frontend:test ./frontend
+
+  # Stage 3: Deploy to VM using Docker Compose
+  deploy:
+    name: 3. Deploy to VM
+    needs: build-docker
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH into VM and deploy with Docker Compose
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            cd /home/ubuntu/three-tier-todo-app
+            git pull origin main
+            cp -n .env.example .env || true
+            cp -n backend/.env.example backend/.env || true
+            docker compose up -d --build
+            sleep 5
+            curl -fsS http://localhost:3000/api/health

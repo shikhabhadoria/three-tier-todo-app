@@ -5,7 +5,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "check": "node --check src/server.js && node --check src/models/Task.js",
+    "test": "node --test test/task.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -14,3 +16,4 @@
     "mongoose": "^8.8.1"
   }
 }
+

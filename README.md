@@ -119,3 +119,22 @@ docker compose down
 # Stop containers AND delete MongoDB volume
 docker compose down -v
 ```
+
+---
+
+## Part 3: Public URL & CI/CD Pipeline
+
+- **Public HTTP URL**: http://todo.129.225.81.100.sslip.io (also available over HTTPS: https://todo.129.225.81.100.sslip.io)
+- **Reverse Proxy**: Caddy on the VM routes `todo.129.225.81.100.sslip.io` &rarr; `127.0.0.1:3000` (Frontend Docker container).
+
+### GitHub Actions Pipeline (`.github/workflows/ci-cd.yml`)
+Runs automatically on every push to `main` in 3 simple stages:
+1. **Basic Checks & Tests**: Runs `npm run check` + `npm test` on `backend` and `npm run build` on `frontend`.
+2. **Build Docker Images**: Builds `./database`, `./backend`, and `./frontend` Docker images to catch Dockerfile issues early.
+3. **Deploy to VM**: SSHes into the VM, runs `git pull origin main` and `docker compose up -d --build`, and verifies `http://localhost:3000/api/health`.
+
+**Required GitHub Repository Secrets:**
+- `VM_HOST` — VM public IP (`129.225.81.100`)
+- `VM_USER` — SSH username (`ubuntu`)
+- `VM_SSH_KEY` — Private SSH key authorized on the VM
+
