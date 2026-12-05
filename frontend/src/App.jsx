@@ -23,6 +23,7 @@ export default function App() {
   async function fetchTasks() {
     try {
       setError('');
+      console.log("hello");
       const res = await fetch(`${API_BASE}/api/tasks`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
