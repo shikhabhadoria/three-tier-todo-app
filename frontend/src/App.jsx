@@ -102,7 +102,7 @@ export default function App() {
       <div className="card">
         <header className="header">
           <div>
-            <h1>Three-Tier Task Manager</h1>
+            <h1>Two-Tier Task Manager</h1>
             <p className="subtitle">React + Nginx &rarr; Node.js + Express &rarr; MongoDB</p>
           </div>
           <div className={`badge ${health?.status === 'ok' ? 'badge-ok' : 'badge-err'}`}>
